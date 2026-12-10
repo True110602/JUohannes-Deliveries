@@ -41,6 +41,15 @@ const userSchema = new mongoose.Schema({
   approved: { type: Boolean, default: true },
   resetCode: { type: String, default: null },
   resetCodeExpires: { type: Date, default: null },
+  // Wrong guesses of the emailed code; the code is thrown away after 5.
+  resetAttempts: { type: Number, default: 0 },
+  // Saved on the account so they follow the person to any device.
+  // (In-app notifications always show; email/SMS/newsletter are stored for when those are sent.)
+  notificationPrefs: {
+    email: { type: Boolean, default: true },
+    sms: { type: Boolean, default: false },
+    newsletter: { type: Boolean, default: false }
+  },
   // Referral program: every account gets its own shareable code. If they
   // signed up using someone else's code, referredBy holds that person's
   // email so we know who to reward once this account's first order is
