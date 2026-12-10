@@ -85,7 +85,7 @@ function cleanMessages(raw) {
 
 async function postJson(url, headers, body) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  const timer = setTimeout(() => controller.abort(), 20000);
   try {
     return await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: controller.signal });
   } finally { clearTimeout(timer); }
@@ -108,19 +108,39 @@ async function askAnthropic(p, system, convo) {
 
 const openaiTools = toolDefinitions.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
 
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
 async function askOpenAICompatible(p, system, convo) {
-  const apiRes = await postJson(p.url, { authorization: `Bearer ${p.key}` },
-    { model: p.model, max_tokens: 600, tools: openaiTools, messages: [{ role: 'system', content: system }, ...convo] });
-  if (!apiRes.ok) return { error: { status: apiRes.status, detail: await errDetail(apiRes) } };
-  const data = await apiRes.json();
-  const msg = data.choices && data.choices[0] && data.choices[0].message;
-  if (!msg) return { error: { status: 502, detail: 'empty response' } };
-  const toolCalls = (msg.tool_calls || []).map(tc => {
-    let input = {};
-    try { input = JSON.parse(tc.function.arguments || '{}'); } catch (_) {}
-    return { id: tc.id, name: tc.function.name, input };
-  });
-  return { text: (msg.content || '').trim(), toolCalls, raw: msg };
+  // Free tiers often answer 503 ("high demand") or 429 for a moment. Retry briefly, then
+  // try AI_FALLBACK_MODEL (if set) before giving up.
+  const models = [p.model];
+  if (process.env.AI_FALLBACK_MODEL && process.env.AI_FALLBACK_MODEL !== p.model) models.push(process.env.AI_FALLBACK_MODEL);
+  let lastError = null;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) await sleep(1200 * attempt);
+      let apiRes;
+      try {
+        apiRes = await postJson(p.url, { authorization: `Bearer ${p.key}` },
+          { model, max_tokens: 600, tools: openaiTools, messages: [{ role: 'system', content: system }, ...convo] });
+      } catch (e) { lastError = { status: 504, detail: 'timeout or network error' }; continue; }
+      if (!apiRes.ok) {
+        lastError = { status: apiRes.status, detail: await errDetail(apiRes) };
+        if ([429, 500, 502, 503, 504].includes(apiRes.status)) continue;  // temporary - retry
+        return { error: lastError };                                       // 400/401/404: retrying won't help
+      }
+      const data = await apiRes.json();
+      const msg = data.choices && data.choices[0] && data.choices[0].message;
+      if (!msg) { lastError = { status: 502, detail: 'empty response' }; continue; }
+      const toolCalls = (msg.tool_calls || []).map(tc => {
+        let input = {};
+        try { input = JSON.parse(tc.function.arguments || '{}'); } catch (_) {}
+        return { id: tc.id, name: tc.function.name, input };
+      });
+      return { text: (msg.content || '').trim(), toolCalls, raw: msg };
+    }
+  }
+  return { error: lastError || { status: 502, detail: 'no response' } };
 }
 
 async function errDetail(apiRes) {
