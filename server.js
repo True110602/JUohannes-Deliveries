@@ -106,12 +106,43 @@ mongoose.connection.once('open', () => {
   }
 });
 
+// Email: Brevo (free, no domain needed - just a verified sender address) or Resend (needs a verified domain).
+// If BREVO_API_KEY is set it is used; otherwise RESEND_API_KEY.
+const BREVO_API_KEY = process.env.BREVO_API_KEY || '';
 const resendClient = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
-const EMAIL_CONFIGURED = !!resendClient;
+const EMAIL_CONFIGURED = !!(BREVO_API_KEY || resendClient);
 // Must be an address on a domain verified in Resend. Until then, Resend's test
 // sender only delivers to the email address your Resend account was created with.
 // Either EMAIL_FROM or RESEND_FROM_EMAIL may be set in Render's Environment tab.
 const EMAIL_FROM = process.env.EMAIL_FROM || process.env.RESEND_FROM_EMAIL || 'Mr L <onboarding@resend.dev>';
+
+// "Mr L <me@gmail.com>" -> { name: 'Mr L', email: 'me@gmail.com' }
+function parseSender(from) {
+  const m = /^\s*"?(.*?)"?\s*<([^>]+)>\s*$/.exec(from);
+  return m ? { name: m[1] || 'Mr L', email: m[2].trim() } : { name: 'Mr L', email: String(from).trim() };
+}
+
+// Sends one email with whichever provider is configured. Resolves to { error } like the Resend SDK
+// (error is null/undefined on success) so callers never need to catch.
+async function sendEmail({ to, subject, html }) {
+  if (BREVO_API_KEY) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ sender: parseSender(EMAIL_FROM), to: [{ email: to }], subject, htmlContent: html }),
+        signal: controller.signal
+      });
+      if (!r.ok) return { error: { provider: 'brevo', status: r.status, detail: (await r.text()).slice(0, 300) } };
+      return { error: null };
+    } catch (e) {
+      return { error: { provider: 'brevo', detail: e.message } };
+    } finally { clearTimeout(timer); }
+  }
+  return resendClient.emails.send({ from: EMAIL_FROM, to, subject, html });
+}
 
 const PUBLIC_URL = process.env.PUBLIC_URL || '';
 let paynow = null;
@@ -271,16 +302,17 @@ app.post('/api/request-password-reset', passwordResetLimiter, async (req, res) =
       await user.save({ validateModifiedOnly: true });
 
       // The Resend SDK returns { data, error } instead of throwing, so check it.
-      const { error: sendError } = await resendClient.emails.send({
-        from: EMAIL_FROM,
+      const { error: sendError } = await sendEmail({
         to: validated.email,
         subject: 'Password Reset Verification Code - Mr L',
         html: `<h2 style="font-family: sans-serif;">Password Reset Request</h2><p style="font-family: sans-serif;">Your password reset code is:</p><h3 style="font-size: 24px; font-family: monospace;">${resetCode}</h3><p style="font-family: sans-serif;">This code expires in 15 minutes.</p>`
       });
       if (sendError) {
-        console.error('Resend rejected the password reset email:', sendError);
-        if (/own email|testing emails|verify|domain/i.test(JSON.stringify(sendError))) {
-          console.error('HINT: with the default onboarding@resend.dev sender, Resend only delivers to the email your Resend account was created with. Verify a domain at resend.com/domains and set EMAIL_FROM to an address on it.');
+        console.error('The password reset email was NOT sent:', JSON.stringify(sendError));
+        if (BREVO_API_KEY) {
+          console.error('HINT (Brevo): 401 = wrong BREVO_API_KEY. 400 about the sender = EMAIL_FROM must be a sender address you verified in Brevo (Senders, Domains & Dedicated IPs > Senders).');
+        } else if (/own email|testing emails|verify|domain/i.test(JSON.stringify(sendError))) {
+          console.error('HINT (Resend): with the default onboarding@resend.dev sender, Resend only delivers to the email your Resend account was created with. Verify a domain at resend.com/domains, or switch to Brevo by setting BREVO_API_KEY.');
         }
       }
     }
