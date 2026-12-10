@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#ff7a1a">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Customer Dashboard - Mr L</title>
   <link rel="stylesheet" href="/css/menu.css">
@@ -12,17 +15,17 @@
     .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
     .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
     .card-title { font-size: 12px; color: #999; text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; margin-bottom: 10px; }
-    .card-value { font-size: 32px; font-weight: 700; color: #667eea; margin-bottom: 15px; }
+    .card-value { font-size: 32px; font-weight: 700; color: #ff7a1a; margin-bottom: 15px; }
     .card-subtitle { font-size: 12px; color: #666; }
-    .btn { display: inline-block; padding: 10px 18px; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: 13px; font-weight: 600; margin-top: 10px; transition: all 0.2s ease; }
-    .btn:hover { background: #764ba2; transform: translateY(-1px); }
+    .btn { display: inline-block; padding: 10px 18px; background: #ff7a1a; color: white; border: none; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: 13px; font-weight: 600; margin-top: 10px; transition: all 0.2s ease; }
+    .btn:hover { background: #e85d04; transform: translateY(-1px); }
     .btn-secondary { background: #f0f0f0; color: #333; }
     .btn-secondary:hover { background: #e0e0e0; }
     .order-item { border-bottom: 1px solid #e5e5e5; padding: 15px 0; display: flex; justify-content: space-between; align-items: center; }
     .order-item:last-child { border-bottom: none; }
     .order-name { font-weight: 600; color: #333; font-size: 14px; }
     .order-date { font-size: 12px; color: #999; margin-top: 4px; }
-    .order-price { font-size: 16px; font-weight: 700; color: #667eea; }
+    .order-price { font-size: 16px; font-weight: 700; color: #ff7a1a; }
     .order-status { font-size: 11px; color: #666; margin-top: 4px; }
     #map { height: 400px; border-radius: 8px; background: #f0f0f0; margin-top: 10px; }
     .map-section { display: none; }
@@ -39,7 +42,7 @@
       <span></span>
       <span></span>
     </button>
-    <a href="/" class="navbar-logo">📦 Mr L</a>
+    <a href="/" class="navbar-logo"><img src="/assets/mrl-logo.png" alt="Mr L"> Mr L</a>
   </div>
   <div class="navbar-right">
     <div class="notification-icon" onclick="alert('3 new notifications')" style="cursor:pointer;">
@@ -349,7 +352,7 @@
     // Add driver marker placeholder
     driverMarker = L.circleMarker(johannesburg, {
       radius: 10,
-      fillColor: '#667eea',
+      fillColor: '#ff7a1a',
       color: '#fff',
       weight: 3,
       fillOpacity: 0.8

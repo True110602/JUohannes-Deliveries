@@ -18,7 +18,7 @@
     return requested.location === 'granted';
   }
 
-  const PERMISSION_DENIED_MESSAGE = "Location permission was denied. Please enable it in your phone's Settings > Apps > Johannes Deliveries > Permissions.";
+  const PERMISSION_DENIED_MESSAGE = "Location permission was denied. Please enable it in your phone's Settings > Apps > Mr L > Permissions.";
 
   // One-off position fetch - e.g. a "Use my current location" button.
   // Returns a Promise resolving to { lat, lng }.

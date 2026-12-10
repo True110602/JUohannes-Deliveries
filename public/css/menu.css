@@ -1,8 +1,8 @@
 /* HAMBURGER MENU - ALL PAGES */
 
 :root {
-  --primary: #667eea;
-  --primary-dark: #764ba2;
+  --primary: #ff7a1a;
+  --primary-dark: #e85d04;
   --sidebar-bg: #ffffff;
   --sidebar-text: #333;
   --sidebar-border: #e0e0e0;
@@ -74,6 +74,7 @@
 }
 
 .navbar-logo img {
+  border-radius: 50%;
   height: 40px;
   width: auto;
 }
@@ -275,7 +276,7 @@
 }
 
 .menu-link.active {
-  background: rgba(102, 126, 234, 0.1);
+  background: rgba(255,122,26, 0.1);
   color: var(--primary);
   border-left-color: var(--primary);
   font-weight: 600;

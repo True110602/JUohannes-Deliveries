@@ -2,13 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#ff7a1a">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login - JUohannes Deliveries</title>
+  <title>Login - Mr L</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { 
       font-family: system-ui, -apple-system, sans-serif;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: linear-gradient(135deg, #ff7a1a 0%, #e85d04 100%);
       min-height: 100vh;
       display: flex;
       justify-content: center;
@@ -61,13 +64,13 @@
     }
     input:focus {
       outline: none;
-      border-color: #667eea;
-      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      border-color: #ff7a1a;
+      box-shadow: 0 0 0 3px rgba(255,122,26, 0.1);
     }
     .btn {
       width: 100%;
       padding: 12px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: linear-gradient(135deg, #ff7a1a 0%, #e85d04 100%);
       color: white;
       border: none;
       border-radius: 6px;
@@ -79,7 +82,7 @@
     }
     .btn:hover {
       transform: translateY(-2px);
-      box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+      box-shadow: 0 10px 25px rgba(255,122,26, 0.4);
     }
     .btn:disabled {
       opacity: 0.6;
@@ -103,7 +106,7 @@
       gap: 10px;
     }
     .links a {
-      color: #667eea;
+      color: #ff7a1a;
       text-decoration: none;
       font-size: 13px;
       font-weight: 600;
@@ -114,7 +117,7 @@
     .loading { display: none; text-align: center; margin-top: 10px; }
     .spinner {
       border: 3px solid #f3f3f3;
-      border-top: 3px solid #667eea;
+      border-top: 3px solid #ff7a1a;
       border-radius: 50%;
       width: 20px;
       height: 20px;
@@ -128,9 +131,9 @@
 <body>
   <div class="container">
     <div class="header">
-      <div class="logo">📦</div>
+      <div class="logo"><img src="/assets/mrl-logo.png" alt="Mr L" style="height:84px;width:84px;border-radius:50%"></div>
       <h1>Login</h1>
-      <p class="subtitle">Welcome back to JUohannes Logistics Hub</p>
+      <p class="subtitle">Welcome back to Mr L Delivery and Errands Services</p>
 
     </div>
 

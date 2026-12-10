@@ -1,7 +1,7 @@
 {
-  "name": "johannes-deliveries",
+  "name": "mrl-delivery",
   "version": "1.0.0",
-  "description": "",
+  "description": "Mr L Delivery and Errands Services - customer, driver, merchant and admin platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

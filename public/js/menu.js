@@ -107,7 +107,7 @@ function jdInjectMenu() {
 <nav class="navbar">
   <div class="navbar-left">
     <button class="hamburger" aria-label="Toggle menu"><span></span><span></span><span></span></button>
-    <a href="/" class="navbar-logo">📦 JUohannes</a>
+    <a href="/" class="navbar-logo"><img src="/assets/mrl-logo.png" alt="Mr L"> Mr L</a>
   </div>
   <div class="navbar-right">
     <a class="profile-icon" href="${session ? '/account.html' : '/login.html'}" style="text-decoration:none">👤</a>

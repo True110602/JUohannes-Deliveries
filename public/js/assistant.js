@@ -27,23 +27,23 @@
 
     const style = document.createElement('style');
     style.textContent = `
-      #jd-ai-btn{position:fixed;left:18px;bottom:18px;z-index:950;width:54px;height:54px;border-radius:50%;border:none;cursor:pointer;color:#fff;font-size:24px;background:linear-gradient(135deg,#667eea,#764ba2);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+      #jd-ai-btn{position:fixed;left:18px;bottom:18px;z-index:950;width:54px;height:54px;border-radius:50%;border:none;cursor:pointer;color:#fff;font-size:24px;background:linear-gradient(135deg,#ff7a1a,#e85d04);box-shadow:0 4px 14px rgba(0,0,0,.3)}
       #jd-ai-panel{position:fixed;left:18px;bottom:82px;z-index:950;width:min(360px,calc(100vw - 36px));height:min(500px,70vh);background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.28);display:none;flex-direction:column;overflow:hidden;font-family:inherit}
       #jd-ai-panel.open{display:flex}
-      .jd-ai-head{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between}
+      .jd-ai-head{background:linear-gradient(135deg,#ff7a1a,#e85d04);color:#fff;padding:12px 14px;display:flex;align-items:center;justify-content:space-between}
       .jd-ai-head b{font-size:15px}
       .jd-ai-head button{background:none;border:none;color:#fff;cursor:pointer;font-size:13px;opacity:.9;margin-left:10px}
       .jd-ai-note{font-size:11px;color:#777;padding:6px 14px;background:#f6f6fb;border-bottom:1px solid #eee}
       #jd-ai-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
       .jd-ai-msg{max-width:86%;padding:9px 12px;border-radius:12px;font-size:14px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word}
-      .jd-ai-msg.user{align-self:flex-end;background:#667eea;color:#fff;border-bottom-right-radius:3px}
+      .jd-ai-msg.user{align-self:flex-end;background:#ff7a1a;color:#fff;border-bottom-right-radius:3px}
       .jd-ai-msg.bot{align-self:flex-start;background:#f0f0f6;color:#222;border-bottom-left-radius:3px}
       .jd-ai-msg.err{align-self:flex-start;background:#fdecea;color:#b3261e}
       .jd-ai-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}
-      .jd-ai-chips button{border:1px solid #667eea;color:#667eea;background:#fff;border-radius:16px;padding:5px 10px;font-size:12px;cursor:pointer}
+      .jd-ai-chips button{border:1px solid #ff7a1a;color:#ff7a1a;background:#fff;border-radius:16px;padding:5px 10px;font-size:12px;cursor:pointer}
       .jd-ai-row{display:flex;gap:8px;padding:10px;border-top:1px solid #eee}
       #jd-ai-input{flex:1;border:1px solid #ddd;border-radius:20px;padding:9px 14px;font-size:14px;outline:none}
-      #jd-ai-send{border:none;border-radius:20px;background:#667eea;color:#fff;padding:0 16px;cursor:pointer;font-size:14px}
+      #jd-ai-send{border:none;border-radius:20px;background:#ff7a1a;color:#fff;padding:0 16px;cursor:pointer;font-size:14px}
       #jd-ai-send:disabled{opacity:.5;cursor:default}`;
     document.head.appendChild(style);
 

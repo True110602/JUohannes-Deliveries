@@ -1,17 +1,17 @@
 {
   "appId": "com.johannes.deliveries",
-  "appName": "johannes deliveries",
+  "appName": "Mr L",
   "webDir": "public",
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 2000,
       "launchAutoHide": true,
-      "backgroundColor": "#05070dff",
+      "backgroundColor": "#ffffffff",
       "androidSplashResourceName": "splash",
       "androidScaleType": "CENTER_CROP",
       "showSpinner": true,
       "androidSpinnerStyle": "large",
-      "spinnerColor": "#ffffff"
+      "spinnerColor": "#ff7a1a"
     }
   }
 }
