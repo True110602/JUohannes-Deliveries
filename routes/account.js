@@ -10,21 +10,32 @@ const { storeUploadedImage } = require('../utils/imageUpload');
 // ever touched an account after signup.
 router.get('/me', authenticateToken, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('name email phone address role profilePicUrl');
+    const user = await User.findById(req.user.id).select('name email phone address role profilePicUrl notificationPrefs');
     if (!user) return res.status(404).json({ success: false, message: 'Account not found' });
     res.json({ success: true, user });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('account/me error:', err);
+    res.status(500).json({ success: false, message: 'Could not load your account.' });
   }
 });
 
 router.patch('/me', authenticateToken, async (req, res) => {
   try {
-    const { name, phone, address, profilePicUrl } = req.body;
+    const { name, phone, address, profilePicUrl, notificationPrefs } = req.body;
     const update = {};
     if (typeof name === 'string' && name.trim()) update.name = name.trim().slice(0, 100);
-    if (typeof phone === 'string' && phone.trim()) update.phone = phone.trim();
-    if (typeof address === 'string' && address.trim()) update.address = address.trim();
+    if (typeof phone === 'string' && phone.trim()) {
+      if (!/^\+?[\d\s\-()]{7,20}$/.test(phone.trim())) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid phone number, e.g. +263 77 123 4567.' });
+      }
+      update.phone = phone.trim();
+    }
+    if (typeof address === 'string' && address.trim()) update.address = address.trim().slice(0, 200);
+    if (notificationPrefs && typeof notificationPrefs === 'object') {
+      for (const k of ['email', 'sms', 'newsletter']) {
+        if (typeof notificationPrefs[k] === 'boolean') update['notificationPrefs.' + k] = notificationPrefs[k];
+      }
+    }
     // Unlike name/phone/address, an empty string here is a valid, meaningful
     // update - it's how "remove my profile picture" would work - so it's
     // not filtered out the same way a blank name would be.
@@ -37,10 +48,11 @@ router.patch('/me', authenticateToken, async (req, res) => {
     }
 
     const user = await User.findByIdAndUpdate(req.user.id, update, { new: true })
-      .select('name email phone address role profilePicUrl');
+      .select('name email phone address role profilePicUrl notificationPrefs');
     res.json({ success: true, user });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('account PATCH /me error:', err);
+    res.status(500).json({ success: false, message: 'Could not save your changes. Please try again.' });
   }
 });
 
@@ -69,6 +81,9 @@ router.patch('/password', authenticateToken, async (req, res) => {
     }
     if (newPassword.length < 6) {
       return res.status(400).json({ success: false, message: 'New password must be at least 6 characters.' });
+    }
+    if (newPassword === currentPassword) {
+      return res.status(400).json({ success: false, message: 'Your new password must be different from the current one.' });
     }
 
     const user = await User.findById(req.user.id);
