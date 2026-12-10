@@ -202,6 +202,7 @@
     try {
       const { user } = await JD.api('/api/account/me');
       fillProfile(user);
+      applyPreferences(user.notificationPrefs);
     } catch (e) { JD.toast(e.message); }
   });
 
@@ -223,10 +224,17 @@
     jdApplyProfile(u.name);
   }
 
+  // Shows the device copy instantly, then the saved account settings replace it.
   function loadPreferences() {
     $('emailNotif').checked = localStorage.getItem('emailNotif') !== 'false';
     $('smsNotif').checked = localStorage.getItem('smsNotif') === 'true';
     $('newsletter').checked = localStorage.getItem('newsletter') === 'true';
+  }
+  function applyPreferences(p) {
+    if (!p) return;
+    $('emailNotif').checked = p.email !== false;
+    $('smsNotif').checked = p.sms === true;
+    $('newsletter').checked = p.newsletter === true;
   }
 
   $('profileForm').addEventListener('submit', async (e) => {
@@ -259,10 +267,15 @@
     btn.disabled = false;
   });
 
-  document.addEventListener('change', (e) => {
-    if (e.target.id === 'emailNotif') localStorage.setItem('emailNotif', e.target.checked);
-    if (e.target.id === 'smsNotif') localStorage.setItem('smsNotif', e.target.checked);
-    if (e.target.id === 'newsletter') localStorage.setItem('newsletter', e.target.checked);
+  document.addEventListener('change', async (e) => {
+    if (!['emailNotif', 'smsNotif', 'newsletter'].includes(e.target.id)) return;
+    localStorage.setItem(e.target.id, e.target.checked);
+    try {
+      const { user } = await JD.api('/api/account/me', { method: 'PATCH', body: { notificationPrefs: {
+        email: $('emailNotif').checked, sms: $('smsNotif').checked, newsletter: $('newsletter').checked } } });
+      applyPreferences(user.notificationPrefs);
+      JD.toast('Preference saved');
+    } catch (err) { e.target.checked = !e.target.checked; JD.toast(err.message); }
   });
 
   function signOut() {
