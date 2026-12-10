@@ -64,7 +64,7 @@ app.use(express.json());
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: { success: false, message: 'Too many login attempts.' }, standardHeaders: true, legacyHeaders: false });
 const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: { success: false, message: 'Too many accounts created.' }, standardHeaders: true, legacyHeaders: false });
-const passwordResetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, message: { success: false, message: 'Too many reset attempts.' }, standardHeaders: true, legacyHeaders: false });
+const passwordResetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: { success: false, message: 'Too many reset attempts.' }, standardHeaders: true, legacyHeaders: false });
 const generalApiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 300, message: { success: false, message: 'Too many requests.' }, standardHeaders: true, legacyHeaders: false });
 
 app.use('/api/', generalApiLimiter);
@@ -142,11 +142,11 @@ const LoginSchema = z.object({
 });
 
 const ResetRequestSchema = z.object({
-  email: z.string().trim().email("Invalid email format"),
+  email: z.string().trim().toLowerCase().email("Invalid email format"),
 });
 
 const ResetPasswordSchema = z.object({
-  email: z.string().trim().min(1),
+  email: z.string().trim().toLowerCase().min(1),
   resetCode: z.string().trim().min(1),
   newPassword: z.string().min(6, "Password must be at least 6 characters"),
 });
@@ -261,10 +261,13 @@ app.post('/api/request-password-reset', passwordResetLimiter, async (req, res) =
     if (!EMAIL_CONFIGURED) return res.status(503).json({ success: false, message: 'Email not configured.' });
 
     const user = await User.findOne({ email: validated.email });
-    if (user) {
+    // Don't send another email if one went out in the last minute (protects the inbox and the email quota).
+    const issuedRecently = user && user.resetCodeExpires && (Date.now() - (new Date(user.resetCodeExpires).getTime() - 15 * 60 * 1000)) < 60 * 1000;
+    if (user && !issuedRecently) {
       const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
       user.resetCode = await bcrypt.hash(resetCode, 10);
       user.resetCodeExpires = Date.now() + 15 * 60 * 1000;
+      user.resetAttempts = 0;
       await user.save();
 
       // The Resend SDK returns { data, error } instead of throwing, so check it.
@@ -274,7 +277,12 @@ app.post('/api/request-password-reset', passwordResetLimiter, async (req, res) =
         subject: 'Password Reset Verification Code - Mr L',
         html: `<h2 style="font-family: sans-serif;">Password Reset Request</h2><p style="font-family: sans-serif;">Your password reset code is:</p><h3 style="font-size: 24px; font-family: monospace;">${resetCode}</h3><p style="font-family: sans-serif;">This code expires in 15 minutes.</p>`
       });
-      if (sendError) console.error('Resend rejected the password reset email:', sendError);
+      if (sendError) {
+        console.error('Resend rejected the password reset email:', sendError);
+        if (/own email|testing emails|verify|domain/i.test(JSON.stringify(sendError))) {
+          console.error('HINT: with the default onboarding@resend.dev sender, Resend only delivers to the email your Resend account was created with. Verify a domain at resend.com/domains and set EMAIL_FROM to an address on it.');
+        }
+      }
     }
     res.json({ success: true, message: 'If registered, a code has been sent.' });
   } catch (err) {
@@ -288,12 +296,23 @@ app.post('/api/reset-password', passwordResetLimiter, async (req, res) => {
   try {
     const validated = ResetPasswordSchema.parse(req.body);
     const user = await User.findOne({ email: validated.email, resetCodeExpires: { $gt: Date.now() } });
-    if (!user || !user.resetCode || !(await bcrypt.compare(validated.resetCode, user.resetCode))) {
+    if (!user || !user.resetCode) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired code.' });
+    }
+    if ((user.resetAttempts || 0) >= 5) {
+      user.resetCode = null; user.resetCodeExpires = null; user.resetAttempts = 0;
+      await user.save();
+      return res.status(400).json({ success: false, message: 'Too many wrong attempts. Please request a new code.' });
+    }
+    if (!(await bcrypt.compare(validated.resetCode, user.resetCode))) {
+      user.resetAttempts = (user.resetAttempts || 0) + 1;
+      await user.save();
       return res.status(400).json({ success: false, message: 'Invalid or expired code.' });
     }
     user.password = await bcrypt.hash(validated.newPassword, 10);
     user.resetCode = null;
     user.resetCodeExpires = null;
+    user.resetAttempts = 0;
     await user.save();
     const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
     res.json({ success: true, token, redirectUrl: getRedirectUrlByRole(user.role) });
