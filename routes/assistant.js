@@ -1,105 +1,50 @@
-// routes/assistant.js
-// POST /api/assistant  { messages: [{role:'user'|'assistant', content}], page? }
-// The in-app AI assistant. Runs on the server so the API key never reaches the browser.
-// Needs ANTHROPIC_API_KEY (and optionally ANTHROPIC_MODEL) in the environment.
-const express = require('express');
-const router = express.Router();
-const User = require('../models/user');
-const { authenticateToken } = require('../middleware/auth');
-const { toolDefinitions, executeTool } = require('../utils/assistantTools');
-const { buildSystemPrompt } = require('../utils/assistantPrompt');
+# Copy to .env and fill in what you have - see server.js for exactly how
+# each one is used. Nothing here is required just to run the app locally
+# except JWT_SECRET and MONGODB_URI; everything else has a working
+# fallback and only unlocks extra functionality once set.
 
-const API_URL = 'https://api.anthropic.com/v1/messages';
-const DEFAULT_MODEL = 'claude-haiku-5-5';
-const MAX_HISTORY = 12;          // messages kept from the conversation
-const MAX_CHARS = 1500;          // per message
-const MAX_TOOL_ROUNDS = 4;       // look-ups the assistant may chain for one question
-const HOURLY_LIMIT = parseInt(process.env.ASSISTANT_HOURLY_LIMIT, 10) || 30;
+# --- Required ---
+JWT_SECRET=                      # any long random string - server refuses to start without this
+MONGODB_URI=                     # e.g. mongodb+srv://user:pass@cluster.mongodb.net/dbname
 
-// Simple per-user limit so one account can't run up the bill.
-const usage = new Map();
-function overLimit(key) {
-  const now = Date.now(), hourAgo = now - 3600 * 1000;
-  const recent = (usage.get(key) || []).filter(t => t > hourAgo);
-  if (recent.length >= HOURLY_LIMIT) { usage.set(key, recent); return true; }
-  recent.push(now); usage.set(key, recent);
-  return false;
-}
+# --- Maps (routes: GET /api/map-config) ---
+# Optional. Without this, the app falls back to CARTO's free basemap tiles
+# (no key needed, fine for development). Get a free key at maptiler.com,
+# then restrict it to your app's domain(s) in the MapTiler dashboard.
+MAPTILER_API_KEY=
 
-function cleanMessages(raw) {
-  if (!Array.isArray(raw)) return [];
-  const msgs = raw
-    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-    .slice(-MAX_HISTORY)
-    .map(m => ({ role: m.role, content: m.content.trim().slice(0, MAX_CHARS) }));
-  while (msgs.length && msgs[0].role !== 'user') msgs.shift();
-  return msgs;
-}
+# --- Paynow (EcoCash/OneMoney mobile money payments) ---
+PAYNOW_INTEGRATION_ID=
+PAYNOW_INTEGRATION_KEY=
 
-async function callClaude(body) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
-  try {
-    return await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify(body),
-      signal: controller.signal
-    });
-  } finally { clearTimeout(timer); }
-}
+# --- Bank Transfer payment method (routes/orders.js) ---
+# Shown to customers as the account to pay into; an admin then confirms
+# the transfer manually. Leave unset and orders will just show a
+# "(not configured)" placeholder instead of failing.
+PLATFORM_BANK_NAME=
+PLATFORM_BANK_ACCOUNT_NAME=
+PLATFORM_BANK_ACCOUNT_NUMBER=
 
-router.post('/', authenticateToken, async (req, res) => {
-  try {
-    if (!process.env.ANTHROPIC_API_KEY) {
-      return res.status(503).json({ success: false, message: 'The AI assistant is not switched on yet. The app owner needs to add ANTHROPIC_API_KEY.' });
-    }
-    const messages = cleanMessages(req.body && req.body.messages);
-    if (!messages.length || messages[messages.length - 1].role !== 'user') {
-      return res.status(400).json({ success: false, message: 'Please type a question.' });
-    }
-    if (overLimit(req.user.email)) {
-      return res.status(429).json({ success: false, message: 'You have asked a lot of questions this hour. Please try again a little later.' });
-    }
+# --- Password reset emails ---
+EMAIL_SERVICE=gmail
+EMAIL_USER=
+EMAIL_PASS=
 
-    const account = await User.findById(req.user.id).select('name');
-    const firstName = account && account.name ? account.name.split(/\s+/)[0].replace(/[^\p{L}\p{N}.'-]/gu, '').slice(0, 30) : '';
-    const page = typeof (req.body && req.body.page) === 'string' && /^[a-z0-9._\-\/]{1,60}$/i.test(req.body.page) ? req.body.page : '';
-    const system = buildSystemPrompt({ role: req.user.role, firstName, page });
-    const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
+# --- Misc ---
+PUBLIC_URL=                      # your deployed URL, used in password-reset emails
+PORT=3000
 
-    const convo = messages.slice();
-    for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      const apiRes = await callClaude({ model, max_tokens: 600, system, tools: toolDefinitions, messages: convo });
-      if (!apiRes.ok) {
-        let detail = '';
-        try { const e = await apiRes.json(); detail = (e.error && e.error.message) || ''; } catch (_) {}
-        console.error(`Assistant: Anthropic API returned HTTP ${apiRes.status} ${detail.replace(/sk-[A-Za-z0-9_\-]+/g, '[redacted]')}`);
-        return res.status(502).json({ success: false, message: 'The assistant is unavailable right now. Please try again shortly.' });
-      }
-      const data = await apiRes.json();
+# --- Development only ---
+# Creates demo accounts (customer/driver/merchant/admin, password 1234).
+# Ignored when NODE_ENV=production. Never set this on a real deployment.
+SEED_DEMO_USERS=
 
-      if (data.stop_reason === 'tool_use' && round < MAX_TOOL_ROUNDS) {
-        const results = [];
-        for (const block of data.content.filter(b => b.type === 'tool_use')) {
-          let output;
-          try { output = await executeTool(block.name, block.input, req.user); }
-          catch (e) { console.error('Assistant tool error:', block.name, e.message); output = { error: 'That look-up failed.' }; }
-          results.push({ type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(output) });
-        }
-        convo.push({ role: 'assistant', content: data.content });
-        convo.push({ role: 'user', content: results });
-        continue;
-      }
-
-      const reply = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-      return res.json({ success: true, reply: (reply || "Sorry, I couldn't come up with an answer. Could you rephrase that?").slice(0, 2000) });
-    }
-    res.json({ success: true, reply: "Sorry, that took too many steps. Could you ask in a simpler way?" });
-  } catch (err) {
-    console.error('Assistant error:', err);
-    res.status(500).json({ success: false, message: 'The assistant ran into a problem. Please try again.' });
-  }
-});
-
-module.exports = router;
+# --- AI assistant (floating chat button) ---
+# FREE: get a key at https://aistudio.google.com (Gemini) or https://console.groq.com (Groq),
+# then set these two. No card needed; free tiers have daily limits.
+AI_PROVIDER=gemini               # gemini | groq | openrouter
+AI_API_KEY=
+# AI_MODEL=                      # optional - set if the default model is retired
+# ASSISTANT_DAILY_LIMIT=500      # total questions per day for the whole app
+# ASSISTANT_HOURLY_LIMIT=30      # per user
+# PAID alternative: ANTHROPIC_API_KEY=
