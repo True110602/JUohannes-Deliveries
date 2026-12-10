@@ -244,7 +244,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
   try {
     const validated = LoginSchema.parse(req.body);
     const user = await User.findOne({ email: validated.email });
-    if (!user || !(await bcrypt.compare(validated.password, user.password))) {
+    if (!user || !user.password || !(await bcrypt.compare(validated.password, user.password))) {
       return res.status(401).json({ success: false, message: 'Invalid credentials.' });
     }
     const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
@@ -268,7 +268,7 @@ app.post('/api/request-password-reset', passwordResetLimiter, async (req, res) =
       user.resetCode = await bcrypt.hash(resetCode, 10);
       user.resetCodeExpires = Date.now() + 15 * 60 * 1000;
       user.resetAttempts = 0;
-      await user.save();
+      await user.save({ validateModifiedOnly: true });
 
       // The Resend SDK returns { data, error } instead of throwing, so check it.
       const { error: sendError } = await resendClient.emails.send({
@@ -301,19 +301,19 @@ app.post('/api/reset-password', passwordResetLimiter, async (req, res) => {
     }
     if ((user.resetAttempts || 0) >= 5) {
       user.resetCode = null; user.resetCodeExpires = null; user.resetAttempts = 0;
-      await user.save();
+      await user.save({ validateModifiedOnly: true });
       return res.status(400).json({ success: false, message: 'Too many wrong attempts. Please request a new code.' });
     }
     if (!(await bcrypt.compare(validated.resetCode, user.resetCode))) {
       user.resetAttempts = (user.resetAttempts || 0) + 1;
-      await user.save();
+      await user.save({ validateModifiedOnly: true });
       return res.status(400).json({ success: false, message: 'Invalid or expired code.' });
     }
     user.password = await bcrypt.hash(validated.newPassword, 10);
     user.resetCode = null;
     user.resetCodeExpires = null;
     user.resetAttempts = 0;
-    await user.save();
+    await user.save({ validateModifiedOnly: true });
     const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
     res.json({ success: true, token, redirectUrl: getRedirectUrlByRole(user.role) });
   } catch (err) {
